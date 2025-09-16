@@ -10,6 +10,7 @@ import json
 import logging
 import uuid
 from typing import TypedDict, List, Dict, Any
+import sys
 from pathlib import Path
 from logging.handlers import RotatingFileHandler
 import re
@@ -33,6 +34,8 @@ from langchain.tools import tool
 import cohere
 
 # Local imports
+project_root = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(project_root))
 from app.config import settings
 
 # Ensure logs directory exists
@@ -206,7 +209,7 @@ class WikipediaRAGChain:
         graph.add_node("search_and_retrieve", self.search_and_retrieve_node)
         graph.add_node("llm2_relevance_check", self.llm2_relevance_check_node)
         graph.add_node("llm3_answer", self.llm3_answer_node)
-        graph.add_node("output_validation_node", self.output_validation_node)
+        graph.add_node("output_validation", self.output_validation_node)
         graph.set_entry_point("input_validation")
 
         def input_validation_edge(state):
@@ -249,8 +252,8 @@ class WikipediaRAGChain:
         graph.add_edge("retrieve", "llm2_relevance_check")
         graph.add_edge("search_and_retrieve", "llm2_relevance_check")
         graph.add_conditional_edges("llm2_relevance_check", llm2_relevance_check_edge)
-        graph.add_edge("llm3_answer", "output_validation_node")
-        graph.add_conditional_edges("output_validation_node", output_validation_edge)
+        graph.add_edge("llm3_answer", "output_validation")
+        graph.add_conditional_edges("output_validation", output_validation_edge)
         return graph
 
     # Node: Check memory for existing answer
@@ -565,9 +568,8 @@ Question: {state['input']}
         log_session_end(session_id, final_output)
         return final_output
 
-# For backward compatibility
-class LLMChainGraph:
-    def __init__(self, retriever=None, **kwargs):
-        self.rag_chain = WikipediaRAGChain()
-    def generate(self, query: str, top_k: int = 5) -> str:
-        return self.rag_chain.generate(query) 
+if __name__ == "__main__":
+    graph_path = project_root / "docs" / "wiki_rag_graph.png"
+    chain = WikipediaRAGChain()
+    chain.app.get_graph().draw_mermaid_png(output_file_path=graph_path)
+    print(f"Graph saved to {graph_path}")
